@@ -3,15 +3,18 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Cockpit Direction & Commercial — SARL AXXAM PROMO</title>
+  <title>Cockpit Direction & Stock — SARL AXXAM PROMO</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --rouge: #D32F2F;
+      --rouge-hover: #B71C1C;
       --noir: #0E0E0E;
       --gris-card: #181818;
+      --gris-input: #111111;
       --bordure: #2C2C2C;
       --or: #C5A059;
+      --vert: #2E7D32;
       --blanc: #FFFFFF;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
@@ -28,13 +31,18 @@
     .field { margin-bottom: 14px; }
     .field label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 6px; color: #ccc; }
     .field input, .field select {
-      width: 100%; padding: 11px; background: #101010; border: 1px solid #333; color: #fff; border-radius: 5px;
+      width: 100%; padding: 11px; background: var(--gris-input); border: 1px solid #333; color: #fff; border-radius: 5px; font-size: 14px;
     }
+    .field input:focus, .field select:focus { outline: none; border-color: var(--rouge); }
     .btn {
-      width: 100%; padding: 12px; border: none; border-radius: 5px; font-weight: 700; cursor: pointer; font-size: 14px;
+      padding: 11px 16px; border: none; border-radius: 5px; font-weight: 700; cursor: pointer; font-size: 14px; transition: 0.2s;
     }
+    .btn-full { width: 100%; }
     .btn-red { background: var(--rouge); color: #fff; }
+    .btn-red:hover { background: var(--rouge-hover); }
     .btn-gold { background: transparent; border: 1px solid var(--or); color: var(--or); margin-top: 10px; }
+    .btn-dark { background: #252525; border: 1px solid #3a3a3a; color: #fff; }
+    .btn-dark:hover { background: #333; }
 
     /* Interface Cockpit */
     #dashboard { display: none; }
@@ -42,7 +50,7 @@
       background: #000; border-bottom: 3px solid var(--rouge); padding: 16px 24px;
       display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
     }
-    .container { max-width: 1280px; margin: 24px auto; padding: 0 16px; }
+    .container { max-width: 1320px; margin: 24px auto; padding: 0 16px; }
 
     /* KPIs */
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px; }
@@ -51,34 +59,75 @@
       padding: 18px; border-radius: 6px;
     }
     .kpi-card.gold { border-left-color: var(--or); }
-    .kpi-label { font-size: 12px; color: #aaa; text-transform: uppercase; font-weight: 700; }
+    .kpi-label { font-size: 11px; color: #aaa; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px; }
     .kpi-value { font-size: 24px; font-weight: 800; margin-top: 6px; }
+    .kpi-sub { font-size: 12px; color: #888; margin-top: 4px; }
 
     /* Onglets */
-    .nav-tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 1px solid var(--bordure); padding-bottom: 12px; }
+    .nav-tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 1px solid var(--bordure); padding-bottom: 12px; flex-wrap: wrap; }
     .nav-btn {
       background: var(--gris-card); color: #ccc; border: 1px solid var(--bordure); padding: 10px 18px;
-      border-radius: 5px; cursor: pointer; font-weight: 700;
+      border-radius: 5px; cursor: pointer; font-weight: 700; font-size: 14px;
     }
     .nav-btn.active { background: var(--rouge); color: #fff; border-color: var(--rouge); }
+
+    /* Formulaire d'ajout de lot */
+    .stock-creator {
+      background: var(--gris-card); border: 1px solid var(--bordure); border-top: 3px solid var(--or);
+      border-radius: 8px; padding: 20px; margin-bottom: 20px;
+    }
+    .stock-creator-header {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 10px;
+    }
+    .form-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; align-items: end;
+    }
+
+    /* Barre de filtres */
+    .filter-bar {
+      display: flex; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; align-items: center;
+      background: #141414; padding: 12px 16px; border-radius: 6px; border: 1px solid var(--bordure);
+    }
+    .filter-bar input, .filter-bar select {
+      background: var(--gris-input); color: #fff; border: 1px solid #333; padding: 8px 12px; border-radius: 4px; font-size: 13px;
+    }
 
     /* Tableaux */
     .table-wrap { background: var(--gris-card); border: 1px solid var(--bordure); border-radius: 8px; overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
     th { background: #111; color: #aaa; text-align: left; padding: 12px 14px; border-bottom: 2px solid var(--bordure); text-transform: uppercase; font-size: 11px; }
     td { padding: 12px 14px; border-bottom: 1px solid var(--bordure); vertical-align: middle; }
+    tr:hover td { background: rgba(255,255,255,0.02); }
     select.inline-select {
-      background: #111; color: #fff; border: 1px solid #444; padding: 6px 8px; border-radius: 4px; font-weight: 600;
+      background: #111; color: #fff; border: 1px solid #444; padding: 6px 8px; border-radius: 4px; font-weight: 600; cursor: pointer;
     }
-    .action-link {
-      display: inline-block; padding: 6px 10px; border-radius: 4px; text-decoration: none; font-weight: 700; font-size: 12px; margin-right: 4px;
+    .action-btn {
+      display: inline-block; padding: 6px 10px; border-radius: 4px; text-decoration: none; font-weight: 700;
+      font-size: 12px; margin-right: 4px; border: none; cursor: pointer;
     }
     .wa-btn { background: #25D366; color: #fff; }
     .pdf-btn { background: var(--rouge); color: #fff; }
-    .badge { padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; }
-    .b-dispo { background: rgba(46,125,50,0.2); color: #81C784; border: 1px solid #2E7D32; }
-    .b-option { background: rgba(239,108,0,0.2); color: #FFB74D; border: 1px solid #EF6C00; }
-    .b-vendu { background: rgba(211,47,47,0.2); color: #E57373; border: 1px solid #D32F2F; }
+    .edit-btn { background: #2b2b2b; color: var(--or); border: 1px solid #444; }
+    .edit-btn:hover { background: #383838; }
+    .del-btn { background: rgba(211,47,47,0.15); color: #E57373; border: 1px solid #D32F2F; }
+    .del-btn:hover { background: var(--rouge); color: #fff; }
+
+    /* Notification Toast */
+    #toast {
+      position: fixed; bottom: 20px; right: 20px; background: #111; color: #fff; border-left: 4px solid var(--or);
+      padding: 14px 20px; border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.6); font-size: 13px;
+      font-weight: 600; display: none; z-index: 1000;
+    }
+
+    /* Modale d'édition */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: none; justify-content: center; align-items: center; padding: 16px; z-index: 999;
+    }
+    .modal-box {
+      background: var(--gris-card); border: 1px solid var(--bordure); border-top: 4px solid var(--or);
+      border-radius: 8px; padding: 24px; max-width: 480px; width: 100%;
+    }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
   </style>
 </head>
 <body>
@@ -87,7 +136,7 @@
   <div id="loginScreen" class="login-wrapper">
     <div class="login-card">
       <div style="color:var(--rouge);font-size:12px;font-weight:800;letter-spacing:1px;">SARL AXXAM PROMO</div>
-      <h1>Cockpit Direction & Commercial</h1>
+      <h1>Cockpit Direction & Stock</h1>
       <p>Pilotage en temps réel du stock immobilier et des prospects qualifiés par le Concierge 360°.</p>
       <form id="loginForm">
         <div class="field">
@@ -98,9 +147,9 @@
           <label>Mot de passe</label>
           <input type="password" id="loginPass" placeholder="••••••••" required>
         </div>
-        <button type="submit" class="btn btn-red">Accéder au Cockpit</button>
+        <button type="submit" class="btn btn-red btn-full">Accéder au Cockpit</button>
       </form>
-      <button type="button" id="demoModeBtn" class="btn btn-gold">Mode Démonstration (Aperçu Direction)</button>
+      <button type="button" id="demoModeBtn" class="btn btn-gold btn-full">Mode Démonstration (Aperçu Direction)</button>
       <div id="loginErr" style="color:#E57373;font-size:12px;margin-top:10px;"></div>
     </div>
   </div>
@@ -113,8 +162,8 @@
         <span style="background:var(--rouge);font-size:11px;padding:3px 8px;border-radius:3px;margin-left:8px;">PILOTAGE 360°</span>
       </div>
       <div style="display:flex;align-items:center;gap:12px;">
-        <span id="modeBadge" style="font-size:12px;color:var(--or);"></span>
-        <button onclick="logout()" style="background:#222;color:#fff;border:1px solid #444;padding:7px 12px;border-radius:4px;cursor:pointer;">Déconnexion</button>
+        <span id="modeBadge" style="font-size:12px;color:var(--or);font-weight:700;"></span>
+        <button onclick="logout()" class="btn btn-dark" style="padding:7px 12px;font-size:12px;">Déconnexion</button>
       </div>
     </header>
 
@@ -124,29 +173,134 @@
         <div class="kpi-card">
           <div class="kpi-label">Prospects Qualifiés (360°)</div>
           <div class="kpi-value" id="kpiLeads">0</div>
+          <div class="kpi-sub" id="kpiChaudsSub">0 visite(s) / prospect(s) chaud(s)</div>
         </div>
         <div class="kpi-card gold">
-          <div class="kpi-label">Volume Financier Simulé</div>
+          <div class="kpi-label">Demande Simulée (Leads)</div>
           <div class="kpi-value" id="kpiVolume">0 DA</div>
+          <div class="kpi-sub">Cumul des simulations clients</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label">Visites & Prospects Chauds</div>
-          <div class="kpi-value" id="kpiChauds">0</div>
+          <div class="kpi-label">Lots Disponibles à la Vente</div>
+          <div class="kpi-value" id="kpiDispo">0</div>
+          <div class="kpi-sub" id="kpiStockSub">0 sous option • 0 vendu(s)</div>
         </div>
         <div class="kpi-card gold">
-          <div class="kpi-label">Lots Disponibles en Stock</div>
-          <div class="kpi-value" id="kpiDispo">0</div>
+          <div class="kpi-label">Valeur Stock Disponible</div>
+          <div class="kpi-value" id="kpiValeurStock">0 DA</div>
+          <div class="kpi-sub">Catalogue actif en ligne</div>
         </div>
       </div>
 
       <!-- NAVIGATION -->
       <div class="nav-tabs">
-        <button class="nav-btn active" onclick="switchTab('leads', this)">1. Pipeline Prospects & Relances</button>
-        <button class="nav-btn" onclick="switchTab('stock', this)">2. Gestion du Stock Immobilier (Direct)</button>
+        <button class="nav-btn active" onclick="switchTab('stock', this)">1. Gestion du Stock Immobilier (Direct)</button>
+        <button class="nav-btn" onclick="switchTab('leads', this)">2. Pipeline Prospects & Relances</button>
       </div>
 
-      <!-- ONGLET 1 : LEADS -->
-      <div id="tabLeads" class="table-wrap">
+      <!-- ONGLET 1 : GESTION COMPLÈTE DU STOCK -->
+      <div id="tabStock">
+        <!-- Formulaire d'ajout de nouveau lot -->
+        <div class="stock-creator">
+          <div class="stock-creator-header">
+            <div>
+              <h2 style="font-size:16px;color:var(--or);">+ Ajouter un nouveau lot au catalogue en ligne</h2>
+              <p style="font-size:12px;color:#aaa;">Tout lot ajouté apparaît instantanément sur le configurateur client public.</p>
+            </div>
+          </div>
+
+          <form id="addLotForm" class="form-grid">
+            <div class="field" style="margin:0;">
+              <label>Résidence *</label>
+              <select id="newResidence" onchange="toggleCustomRes(this.value)">
+                <option value="Résidence La Renaissance">Résidence La Renaissance</option>
+                <option value="Résidence Jardin et Lumière">Résidence Jardin et Lumière</option>
+                <option value="AUTRE">Autre programme...</option>
+              </select>
+            </div>
+            <div class="field" id="customResField" style="margin:0;display:none;">
+              <label>Nom de la résidence *</label>
+              <input type="text" id="newCustomResidence" placeholder="Ex : Résidence Gouraya">
+            </div>
+            <div class="field" style="margin:0;">
+              <label>Code Lot (Unique) *</label>
+              <input type="text" id="newCodeLot" placeholder="Ex : REN-B3-F3" required>
+            </div>
+            <div class="field" style="margin:0;">
+              <label>Typologie *</label>
+              <select id="newTypologie">
+                <option value="Appartement F2">Appartement F2</option>
+                <option value="Appartement F3" selected>Appartement F3</option>
+                <option value="Appartement F4">Appartement F4</option>
+                <option value="Appartement F5 / Duplex">Appartement F5 / Duplex</option>
+                <option value="Local Commercial">Local Commercial</option>
+                <option value="Bureau">Bureau</option>
+              </select>
+            </div>
+            <div class="field" style="margin:0;">
+              <label>Étage / Niveau *</label>
+              <input type="text" id="newEtage" placeholder="Ex : 3ème Étage" required>
+            </div>
+            <div class="field" style="margin:0;">
+              <label>Surface (m²) *</label>
+              <input type="number" id="newSurface" min="10" step="0.5" placeholder="Ex : 92" required>
+            </div>
+            <div class="field" style="margin:0;">
+              <label>Prix Total (DA) *</label>
+              <input type="number" id="newPrix" min="100000" step="10000" placeholder="Ex : 13800000" required>
+            </div>
+            <div class="field" style="margin:0;">
+              <label>Statut Initial</label>
+              <select id="newStatut">
+                <option value="disponible">🟢 Disponible</option>
+                <option value="option">🟠 Sous Option</option>
+                <option value="vendu">🔴 Vendu</option>
+              </select>
+            </div>
+            <div>
+              <button type="submit" class="btn btn-red btn-full" id="addLotBtn">Ajouter le Lot</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Barre de filtres du stock -->
+        <div class="filter-bar">
+          <strong style="font-size:12px;color:#aaa;">FILTRER LE STOCK :</strong>
+          <select id="filterResidence" onchange="renderStockTable()">
+            <option value="ALL">Toutes les résidences</option>
+            <option value="Résidence La Renaissance">Résidence La Renaissance</option>
+            <option value="Résidence Jardin et Lumière">Résidence Jardin et Lumière</option>
+          </select>
+          <select id="filterStatut" onchange="renderStockTable()">
+            <option value="ALL">Tous les statuts</option>
+            <option value="disponible">🟢 Disponibles uniquement</option>
+            <option value="option">🟠 Sous Option</option>
+            <option value="vendu">🔴 Vendus</option>
+          </select>
+          <input type="text" id="filterSearch" placeholder="Rechercher un code lot..." oninput="renderStockTable()">
+        </div>
+
+        <!-- Tableau du stock -->
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Code Lot</th>
+                <th>Résidence</th>
+                <th>Typologie & Étage</th>
+                <th>Surface</th>
+                <th>Prix Estimatif</th>
+                <th>Disponibilité Public</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="stockTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ONGLET 2 : LEADS -->
+      <div id="tabLeads" class="table-wrap" style="display:none;">
         <table>
           <thead>
             <tr>
@@ -161,27 +315,70 @@
           <tbody id="leadsTableBody"></tbody>
         </table>
       </div>
-
-      <!-- ONGLET 2 : STOCK -->
-      <div id="tabStock" class="table-wrap" style="display:none;">
-        <table>
-          <thead>
-            <tr>
-              <th>Code Lot</th>
-              <th>Résidence</th>
-              <th>Typologie & Étage</th>
-              <th>Surface</th>
-              <th>Prix Estimatif</th>
-              <th>Disponibilité Public</th>
-            </tr>
-          </thead>
-          <tbody id="stockTableBody"></tbody>
-        </table>
-      </div>
     </div>
   </div>
 
+  <!-- MODALE D'ÉDITION D'UN LOT -->
+  <div id="editModal" class="modal-overlay">
+    <div class="modal-box">
+      <h2 style="font-size:17px;margin-bottom:4px;">Modifier le Lot <span id="editModalTitle" style="color:var(--or);"></span></h2>
+      <p style="font-size:12px;color:#aaa;margin-bottom:16px;">Les modifications sont appliquées immédiatement sur la page client.</p>
+      <form id="editLotForm">
+        <input type="hidden" id="editOriginalCode">
+        <div class="field">
+          <label>Résidence</label>
+          <input type="text" id="editResidence" required>
+        </div>
+        <div class="field">
+          <label>Typologie</label>
+          <select id="editTypologie">
+            <option value="Appartement F2">Appartement F2</option>
+            <option value="Appartement F3">Appartement F3</option>
+            <option value="Appartement F4">Appartement F4</option>
+            <option value="Appartement F5 / Duplex">Appartement F5 / Duplex</option>
+            <option value="Local Commercial">Local Commercial</option>
+            <option value="Bureau">Bureau</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Étage / Niveau</label>
+          <input type="text" id="editEtage" required>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div class="field">
+            <label>Surface (m²)</label>
+            <input type="number" id="editSurface" step="0.5" required>
+          </div>
+          <div class="field">
+            <label>Prix Total (DA)</label>
+            <input type="number" id="editPrix" step="10000" required>
+          </div>
+        </div>
+        <div class="field">
+          <label>Statut</label>
+          <select id="editStatut">
+            <option value="disponible">🟢 Disponible</option>
+            <option value="option">🟠 Sous Option</option>
+            <option value="vendu">🔴 Vendu</option>
+          </select>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-dark" onclick="closeEditModal()">Annuler</button>
+          <button type="submit" class="btn btn-red">Enregistrer les modifications</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- NOTIFICATION -->
+  <div id="toast"></div>
+
   <script>
+    /**
+     * =====================================================================
+     * CONFIGURATION SUPABASE — COLLEZ VOS DEUX CLÉS CI-DESSOUS
+     * =====================================================================
+     */
     const CONFIG = {
       SUPABASE_URL: "https://zvmhvkmxjhrtznbkrnju.supabase.co",
       SUPABASE_ANON_KEY: "sb_publishable_EF98Lmzh9n2ShC4KIQJkBw_socEk9zh"
@@ -189,8 +386,10 @@
 
     let supabaseClient = null;
     let isDemo = false;
+    let currentLots = [];
+    let currentLeads = [];
 
-    // Données de démonstration pour présentation au gérant
+    // Données de démonstration
     let demoLeads = [
       { id: "1", created_at: new Date().toISOString(), nom_complet: "Karim Benali", telephone_brut: "0770 45 12 89", telephone_whatsapp: "213770451289", residence: "Résidence La Renaissance", code_lot: "REN-B2-F3", typologie: "Appartement F3", prix_total_da: 13800000, apport_pct: 40, statut_crm: "🔥 Visite RDV Confirmé (IA WhatsApp)", pdf_url: "#" },
       { id: "2", created_at: new Date().toISOString(), nom_complet: "Nadia Khelifi", telephone_brut: "0550 88 31 04", telephone_whatsapp: "213550883104", residence: "Résidence Jardin et Lumière", code_lot: "JDL-A3-F3", typologie: "Appartement F3", prix_total_da: 14900000, apport_pct: 30, statut_crm: "🟠 Dossier VIP PDF Ouvert", pdf_url: "#" },
@@ -208,17 +407,25 @@
       supabaseClient = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
     }
 
+    function showToast(msg, isError = false) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.borderLeftColor = isError ? "#D32F2F" : "#C5A059";
+      t.style.display = "block";
+      setTimeout(() => { t.style.display = "none"; }, 3500);
+    }
+
     document.getElementById("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!supabaseClient) {
-        document.getElementById("loginErr").textContent = "Clés Supabase non configurées. Utilisez le bouton Mode Démonstration ci-dessous.";
+        document.getElementById("loginErr").textContent = "Clés Supabase non configurées. Utilisez le Mode Démonstration ci-dessous.";
         return;
       }
       const email = document.getElementById("loginEmail").value;
       const password = document.getElementById("loginPass").value;
       const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
       if (error) {
-        document.getElementById("loginErr").textContent = "Identifiants incorrects : " + error.message;
+        document.getElementById("loginErr").textContent = "Erreur de connexion : " + error.message;
       } else {
         isDemo = false;
         ouvrirCockpit();
@@ -238,26 +445,215 @@
     }
 
     async function chargerDonnees() {
-      let leads = demoLeads;
-      let lots = demoLots;
-
       if (!isDemo && supabaseClient) {
         const resLeads = await supabaseClient.from("leads_concierge").select("*").order("created_at", { ascending: false });
-        const resLots = await supabaseClient.from("lots_immobiliers").select("*").order("code_lot");
-        if (resLeads.data) leads = resLeads.data;
-        if (resLots.data) lots = resLots.data;
+        const resLots = await supabaseClient.from("lots_immobiliers").select("*").order("residence").order("code_lot");
+        if (resLeads.error) showToast("Erreur lecture leads : " + resLeads.error.message, true);
+        if (resLots.error) showToast("Erreur lecture stock : " + resLots.error.message, true);
+        currentLeads = resLeads.data || [];
+        currentLots = resLots.data || [];
+      } else {
+        currentLeads = demoLeads;
+        currentLots = demoLots;
       }
 
-      // Calcul KPIs
-      document.getElementById("kpiLeads").textContent = leads.length;
-      const totalVol = leads.reduce((acc, l) => acc + Number(l.prix_total_da || 0), 0);
-      document.getElementById("kpiVolume").textContent = (totalVol / 1000000).toFixed(1) + " M DA";
-      const chauds = leads.filter(l => (l.statut_crm || "").includes("Visite") || (l.statut_crm || "").includes("Chaud") || (l.statut_crm || "").includes("Réservé")).length;
-      document.getElementById("kpiChauds").textContent = chauds;
-      document.getElementById("kpiDispo").textContent = lots.filter(l => l.statut === "disponible").length + " / " + lots.length;
+      updateKPIs();
+      renderStockTable();
+      renderLeadsTable();
+    }
 
-      // Rendu Leads
-      document.getElementById("leadsTableBody").innerHTML = leads.map(l => {
+    function updateKPIs() {
+      // KPIs Leads
+      document.getElementById("kpiLeads").textContent = currentLeads.length;
+      const chauds = currentLeads.filter(l => (l.statut_crm || "").includes("Visite") || (l.statut_crm || "").includes("Chaud") || (l.statut_crm || "").includes("Réservé")).length;
+      document.getElementById("kpiChaudsSub").textContent = `${chauds} visite(s) / prospect(s) chaud(s)`;
+      const totalVol = currentLeads.reduce((acc, l) => acc + Number(l.prix_total_da || 0), 0);
+      document.getElementById("kpiVolume").textContent = (totalVol / 1000000).toFixed(1) + " M DA";
+
+      // KPIs Stock
+      const dispos = currentLots.filter(l => l.statut === "disponible");
+      const options = currentLots.filter(l => l.statut === "option").length;
+      const vendus = currentLots.filter(l => l.statut === "vendu").length;
+      document.getElementById("kpiDispo").textContent = `${dispos.length} / ${currentLots.length}`;
+      document.getElementById("kpiStockSub").textContent = `${options} sous option • ${vendus} vendu(s)`;
+
+      const valStockDispo = dispos.reduce((acc, l) => acc + Number(l.prix_total_da || 0), 0);
+      document.getElementById("kpiValeurStock").textContent = (valStockDispo / 1000000).toFixed(1) + " M DA";
+    }
+
+    /* =====================================================================
+       GESTION DU STOCK : AJOUT, FILTRAGE, MODIFICATION, SUPPRESSION
+       ===================================================================== */
+    window.toggleCustomRes = function(val) {
+      document.getElementById("customResField").style.display = val === "AUTRE" ? "block" : "none";
+    };
+
+    document.getElementById("addLotForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("addLotBtn");
+      btn.disabled = true;
+
+      let residence = document.getElementById("newResidence").value;
+      if (residence === "AUTRE") {
+        residence = document.getElementById("newCustomResidence").value.trim() || "Nouvelle Résidence";
+      }
+
+      const nouveauLot = {
+        residence: residence,
+        code_lot: document.getElementById("newCodeLot").value.trim().toUpperCase(),
+        typologie: document.getElementById("newTypologie").value,
+        etage: document.getElementById("newEtage").value.trim(),
+        surface_m2: Number(document.getElementById("newSurface").value),
+        prix_total_da: Number(document.getElementById("newPrix").value),
+        statut: document.getElementById("newStatut").value
+      };
+
+      if (!isDemo && supabaseClient) {
+        const { error } = await supabaseClient.from("lots_immobiliers").insert([nouveauLot]);
+        if (error) {
+          showToast(error.code === "23505" ? "Ce code lot existe déjà." : "Erreur : " + error.message, true);
+          btn.disabled = false;
+          return;
+        }
+        await chargerDonnees();
+      } else {
+        if (demoLots.some(l => l.code_lot === nouveauLot.code_lot)) {
+          showToast("Ce code lot existe déjà en mode démo.", true);
+          btn.disabled = false;
+          return;
+        }
+        demoLots.unshift(nouveauLot);
+        await chargerDonnees();
+      }
+
+      document.getElementById("addLotForm").reset();
+      document.getElementById("customResField").style.display = "none";
+      btn.disabled = false;
+      showToast(`Lot ${nouveauLot.code_lot} ajouté au stock en ligne.`);
+    });
+
+    window.renderStockTable = function() {
+      const fRes = document.getElementById("filterResidence").value;
+      const fStat = document.getElementById("filterStatut").value;
+      const fSearch = document.getElementById("filterSearch").value.trim().toLowerCase();
+
+      const filtered = currentLots.filter(lot => {
+        const matchRes = fRes === "ALL" || lot.residence === fRes;
+        const matchStat = fStat === "ALL" || lot.statut === fStat;
+        const matchSearch = !fSearch || lot.code_lot.toLowerCase().includes(fSearch) || lot.typologie.toLowerCase().includes(fSearch);
+        return matchRes && matchStat && matchSearch;
+      });
+
+      const tbody = document.getElementById("stockTableBody");
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;color:#888;padding:24px;">Aucun lot ne correspond à ces filtres.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(lot => `
+        <tr>
+          <td><strong style="color:var(--or);">${lot.code_lot}</strong></td>
+          <td>${lot.residence}</td>
+          <td>${lot.typologie} <span style="color:#999;">• ${lot.etage}</span></td>
+          <td><strong>${lot.surface_m2} m²</strong></td>
+          <td><strong>${Number(lot.prix_total_da).toLocaleString("fr-FR")} DA</strong></td>
+          <td>
+            <select class="inline-select" onchange="updateLotStatus('${lot.code_lot}', this.value)">
+              <option value="disponible" ${lot.statut === "disponible" ? "selected" : ""}>🟢 Disponible</option>
+              <option value="option" ${lot.statut === "option" ? "selected" : ""}>🟠 Sous Option</option>
+              <option value="vendu" ${lot.statut === "vendu" ? "selected" : ""}>🔴 Vendu</option>
+            </select>
+          </td>
+          <td>
+            <button class="action-btn edit-btn" onclick="openEditModal('${lot.code_lot}')">Modifier</button>
+            <button class="action-btn del-btn" onclick="deleteLot('${lot.code_lot}')">Supprimer</button>
+          </td>
+        </tr>
+      `).join("");
+    };
+
+    window.updateLotStatus = async function(codeLot, newStatut) {
+      if (!isDemo && supabaseClient) {
+        const { error } = await supabaseClient.from("lots_immobiliers").update({ statut: newStatut }).eq("code_lot", codeLot);
+        if (error) { showToast("Erreur mise à jour : " + error.message, true); return; }
+        await chargerDonnees();
+      } else {
+        const lot = demoLots.find(l => l.code_lot === codeLot);
+        if (lot) lot.statut = newStatut;
+        await chargerDonnees();
+      }
+      showToast(`Statut du lot ${codeLot} mis à jour.`);
+    };
+
+    window.openEditModal = function(codeLot) {
+      const lot = currentLots.find(l => l.code_lot === codeLot);
+      if (!lot) return;
+      document.getElementById("editModalTitle").textContent = lot.code_lot;
+      document.getElementById("editOriginalCode").value = lot.code_lot;
+      document.getElementById("editResidence").value = lot.residence;
+      document.getElementById("editTypologie").value = lot.typologie;
+      document.getElementById("editEtage").value = lot.etage;
+      document.getElementById("editSurface").value = lot.surface_m2;
+      document.getElementById("editPrix").value = lot.prix_total_da;
+      document.getElementById("editStatut").value = lot.statut;
+      document.getElementById("editModal").style.display = "flex";
+    };
+
+    window.closeEditModal = function() {
+      document.getElementById("editModal").style.display = "none";
+    };
+
+    document.getElementById("editLotForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const codeLot = document.getElementById("editOriginalCode").value;
+      const updates = {
+        residence: document.getElementById("editResidence").value.trim(),
+        typologie: document.getElementById("editTypologie").value,
+        etage: document.getElementById("editEtage").value.trim(),
+        surface_m2: Number(document.getElementById("editSurface").value),
+        prix_total_da: Number(document.getElementById("editPrix").value),
+        statut: document.getElementById("editStatut").value
+      };
+
+      if (!isDemo && supabaseClient) {
+        const { error } = await supabaseClient.from("lots_immobiliers").update(updates).eq("code_lot", codeLot);
+        if (error) { showToast("Erreur modification : " + error.message, true); return; }
+        await chargerDonnees();
+      } else {
+        const idx = demoLots.findIndex(l => l.code_lot === codeLot);
+        if (idx !== -1) demoLots[idx] = { ...demoLots[idx], ...updates };
+        await chargerDonnees();
+      }
+
+      closeEditModal();
+      showToast(`Lot ${codeLot} modifié avec succès.`);
+    });
+
+    window.deleteLot = async function(codeLot) {
+      if (!confirm(`Confirmez-vous la suppression définitive du lot ${codeLot} du stock ?`)) return;
+
+      if (!isDemo && supabaseClient) {
+        const { error } = await supabaseClient.from("lots_immobiliers").delete().eq("code_lot", codeLot);
+        if (error) { showToast("Erreur suppression : " + error.message, true); return; }
+        await chargerDonnees();
+      } else {
+        demoLots = demoLots.filter(l => l.code_lot !== codeLot);
+        await chargerDonnees();
+      }
+      showToast(`Lot ${codeLot} supprimé.`);
+    };
+
+    /* =====================================================================
+       GESTION DES LEADS
+       ===================================================================== */
+    function renderLeadsTable() {
+      const tbody = document.getElementById("leadsTableBody");
+      if (currentLeads.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:#888;padding:24px;">Aucun prospect enregistré pour le moment.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = currentLeads.map(l => {
         const dateStr = new Date(l.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
         const msgWa = `Bonjour ${l.nom_complet}, service commercial SARL AXXAM PROMO concernant votre simulation pour le lot ${l.code_lot} (${l.residence}).`;
         const waUrl = `https://wa.me/${l.telephone_whatsapp}?text=${encodeURIComponent(msgWa)}`;
@@ -269,59 +665,40 @@
             <td>${Number(l.prix_total_da).toLocaleString("fr-FR")} DA<br><span style="color:var(--or);">Apport : ${l.apport_pct}%</span></td>
             <td>
               <select class="inline-select" onchange="updateLeadStatus('${l.id}', this.value)">
-                <option ${l.statut_crm.includes("Nouveau") ? "selected" : ""}>🔴 Nouveau - Dossier VIP envoyé</option>
-                <option ${l.statut_crm.includes("Ouvert") ? "selected" : ""}>🟠 Dossier VIP PDF Ouvert</option>
-                <option ${l.statut_crm.includes("Visite") ? "selected" : ""}>🔥 Visite RDV Confirmé (IA WhatsApp)</option>
-                <option ${l.statut_crm.includes("Réservé") ? "selected" : ""}>🟢 Réservation Signée</option>
-                <option ${l.statut_crm.includes("Perdu") ? "selected" : ""}>⚪ Sans suite</option>
+                <option ${(l.statut_crm || "").includes("Nouveau") ? "selected" : ""}>🔴 Nouveau - Dossier VIP envoyé</option>
+                <option ${(l.statut_crm || "").includes("Ouvert") ? "selected" : ""}>🟠 Dossier VIP PDF Ouvert</option>
+                <option ${(l.statut_crm || "").includes("Visite") ? "selected" : ""}>🔥 Visite RDV Confirmé (IA WhatsApp)</option>
+                <option ${(l.statut_crm || "").includes("Réservé") ? "selected" : ""}>🟢 Réservation Signée</option>
+                <option ${(l.statut_crm || "").includes("Perdu") ? "selected" : ""}>⚪ Sans suite</option>
               </select>
             </td>
             <td>
-              <a href="${waUrl}" target="_blank" class="action-link wa-btn">WhatsApp</a>
-              ${l.pdf_url && l.pdf_url !== "#" ? `<a href="${l.pdf_url}" target="_blank" class="action-link pdf-btn">PDF</a>` : ""}
+              <a href="${waUrl}" target="_blank" class="action-btn wa-btn">WhatsApp</a>
+              ${l.pdf_url && l.pdf_url !== "#" ? `<a href="${l.pdf_url}" target="_blank" class="action-btn pdf-btn">PDF</a>` : ""}
             </td>
           </tr>
         `;
       }).join("");
-
-      // Rendu Stock
-      document.getElementById("stockTableBody").innerHTML = lots.map(lot => `
-        <tr>
-          <td><strong>${lot.code_lot}</strong></td>
-          <td>${lot.residence}</td>
-          <td>${lot.typologie} — ${lot.etage}</td>
-          <td>${lot.surface_m2} m²</td>
-          <td><strong>${Number(lot.prix_total_da).toLocaleString("fr-FR")} DA</strong></td>
-          <td>
-            <select class="inline-select" onchange="updateLotStatus('${lot.code_lot}', this.value)">
-              <option value="disponible" ${lot.statut === "disponible" ? "selected" : ""}>🟢 Disponible</option>
-              <option value="option" ${lot.statut === "option" ? "selected" : ""}>🟠 Sous Option</option>
-              <option value="vendu" ${lot.statut === "vendu" ? "selected" : ""}>🔴 Vendu</option>
-            </select>
-          </td>
-        </tr>
-      `).join("");
     }
 
     window.updateLeadStatus = async function(id, newStatus) {
       if (!isDemo && supabaseClient) {
-        await supabaseClient.from("leads_concierge").update({ statut_crm: newStatus }).eq("id", id);
+        const { error } = await supabaseClient.from("leads_concierge").update({ statut_crm: newStatus }).eq("id", id);
+        if (error) { showToast("Erreur : " + error.message, true); return; }
+        await chargerDonnees();
+      } else {
+        const lead = demoLeads.find(l => l.id === id);
+        if (lead) lead.statut_crm = newStatus;
         await chargerDonnees();
       }
-    };
-
-    window.updateLotStatus = async function(codeLot, newStatut) {
-      if (!isDemo && supabaseClient) {
-        await supabaseClient.from("lots_immobiliers").update({ statut: newStatut }).eq("code_lot", codeLot);
-        await chargerDonnees();
-      }
+      showToast("Statut du prospect mis à jour.");
     };
 
     window.switchTab = function(tab, btn) {
       document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
-      document.getElementById("tabLeads").style.display = tab === "leads" ? "block" : "none";
       document.getElementById("tabStock").style.display = tab === "stock" ? "block" : "none";
+      document.getElementById("tabLeads").style.display = tab === "leads" ? "block" : "none";
     };
 
     window.logout = async function() {
