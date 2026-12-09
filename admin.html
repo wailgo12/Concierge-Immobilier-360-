@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cockpit Direction & Commercial — SARL AXXAM PROMO</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --rouge: #D32F2F;
+      --noir: #0E0E0E;
+      --gris-card: #181818;
+      --bordure: #2C2C2C;
+      --or: #C5A059;
+      --blanc: #FFFFFF;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
+    body { background: var(--noir); color: var(--blanc); min-height: 100vh; }
+
+    /* Écran de connexion */
+    .login-wrapper { display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; }
+    .login-card {
+      background: var(--gris-card); border: 1px solid var(--bordure); border-top: 5px solid var(--rouge);
+      padding: 32px; border-radius: 8px; max-width: 420px; width: 100%;
+    }
+    .login-card h1 { font-size: 20px; margin-bottom: 6px; }
+    .login-card p { font-size: 13px; color: #aaa; margin-bottom: 20px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 6px; color: #ccc; }
+    .field input, .field select {
+      width: 100%; padding: 11px; background: #101010; border: 1px solid #333; color: #fff; border-radius: 5px;
+    }
+    .btn {
+      width: 100%; padding: 12px; border: none; border-radius: 5px; font-weight: 700; cursor: pointer; font-size: 14px;
+    }
+    .btn-red { background: var(--rouge); color: #fff; }
+    .btn-gold { background: transparent; border: 1px solid var(--or); color: var(--or); margin-top: 10px; }
+
+    /* Interface Cockpit */
+    #dashboard { display: none; }
+    header {
+      background: #000; border-bottom: 3px solid var(--rouge); padding: 16px 24px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+    }
+    .container { max-width: 1280px; margin: 24px auto; padding: 0 16px; }
+
+    /* KPIs */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .kpi-card {
+      background: var(--gris-card); border: 1px solid var(--bordure); border-left: 4px solid var(--rouge);
+      padding: 18px; border-radius: 6px;
+    }
+    .kpi-card.gold { border-left-color: var(--or); }
+    .kpi-label { font-size: 12px; color: #aaa; text-transform: uppercase; font-weight: 700; }
+    .kpi-value { font-size: 24px; font-weight: 800; margin-top: 6px; }
+
+    /* Onglets */
+    .nav-tabs { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 1px solid var(--bordure); padding-bottom: 12px; }
+    .nav-btn {
+      background: var(--gris-card); color: #ccc; border: 1px solid var(--bordure); padding: 10px 18px;
+      border-radius: 5px; cursor: pointer; font-weight: 700;
+    }
+    .nav-btn.active { background: var(--rouge); color: #fff; border-color: var(--rouge); }
+
+    /* Tableaux */
+    .table-wrap { background: var(--gris-card); border: 1px solid var(--bordure); border-radius: 8px; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { background: #111; color: #aaa; text-align: left; padding: 12px 14px; border-bottom: 2px solid var(--bordure); text-transform: uppercase; font-size: 11px; }
+    td { padding: 12px 14px; border-bottom: 1px solid var(--bordure); vertical-align: middle; }
+    select.inline-select {
+      background: #111; color: #fff; border: 1px solid #444; padding: 6px 8px; border-radius: 4px; font-weight: 600;
+    }
+    .action-link {
+      display: inline-block; padding: 6px 10px; border-radius: 4px; text-decoration: none; font-weight: 700; font-size: 12px; margin-right: 4px;
+    }
+    .wa-btn { background: #25D366; color: #fff; }
+    .pdf-btn { background: var(--rouge); color: #fff; }
+    .badge { padding: 3px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; }
+    .b-dispo { background: rgba(46,125,50,0.2); color: #81C784; border: 1px solid #2E7D32; }
+    .b-option { background: rgba(239,108,0,0.2); color: #FFB74D; border: 1px solid #EF6C00; }
+    .b-vendu { background: rgba(211,47,47,0.2); color: #E57373; border: 1px solid #D32F2F; }
+  </style>
+</head>
+<body>
+
+  <!-- ÉCRAN DE CONNEXION SÉCURISÉ -->
+  <div id="loginScreen" class="login-wrapper">
+    <div class="login-card">
+      <div style="color:var(--rouge);font-size:12px;font-weight:800;letter-spacing:1px;">SARL AXXAM PROMO</div>
+      <h1>Cockpit Direction & Commercial</h1>
+      <p>Pilotage en temps réel du stock immobilier et des prospects qualifiés par le Concierge 360°.</p>
+      <form id="loginForm">
+        <div class="field">
+          <label>E-mail professionnel</label>
+          <input type="email" id="loginEmail" placeholder="direction@axxampromo.com" required>
+        </div>
+        <div class="field">
+          <label>Mot de passe</label>
+          <input type="password" id="loginPass" placeholder="••••••••" required>
+        </div>
+        <button type="submit" class="btn btn-red">Accéder au Cockpit</button>
+      </form>
+      <button type="button" id="demoModeBtn" class="btn btn-gold">Mode Démonstration (Aperçu Direction)</button>
+      <div id="loginErr" style="color:#E57373;font-size:12px;margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <!-- TABLEAU DE BORD PRINCIPAL -->
+  <div id="dashboard">
+    <header>
+      <div>
+        <strong style="font-size:18px;">SARL AXXAM PROMO</strong>
+        <span style="background:var(--rouge);font-size:11px;padding:3px 8px;border-radius:3px;margin-left:8px;">PILOTAGE 360°</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span id="modeBadge" style="font-size:12px;color:var(--or);"></span>
+        <button onclick="logout()" style="background:#222;color:#fff;border:1px solid #444;padding:7px 12px;border-radius:4px;cursor:pointer;">Déconnexion</button>
+      </div>
+    </header>
+
+    <div class="container">
+      <!-- INDICATEURS CLÉS (KPI) -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Prospects Qualifiés (360°)</div>
+          <div class="kpi-value" id="kpiLeads">0</div>
+        </div>
+        <div class="kpi-card gold">
+          <div class="kpi-label">Volume Financier Simulé</div>
+          <div class="kpi-value" id="kpiVolume">0 DA</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Visites & Prospects Chauds</div>
+          <div class="kpi-value" id="kpiChauds">0</div>
+        </div>
+        <div class="kpi-card gold">
+          <div class="kpi-label">Lots Disponibles en Stock</div>
+          <div class="kpi-value" id="kpiDispo">0</div>
+        </div>
+      </div>
+
+      <!-- NAVIGATION -->
+      <div class="nav-tabs">
+        <button class="nav-btn active" onclick="switchTab('leads', this)">1. Pipeline Prospects & Relances</button>
+        <button class="nav-btn" onclick="switchTab('stock', this)">2. Gestion du Stock Immobilier (Direct)</button>
+      </div>
+
+      <!-- ONGLET 1 : LEADS -->
+      <div id="tabLeads" class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Prospect</th>
+              <th>Projet & Lot</th>
+              <th>Simulation (Apport)</th>
+              <th>Statut Commercial</th>
+              <th>Actions Rapides</th>
+            </tr>
+          </thead>
+          <tbody id="leadsTableBody"></tbody>
+        </table>
+      </div>
+
+      <!-- ONGLET 2 : STOCK -->
+      <div id="tabStock" class="table-wrap" style="display:none;">
+        <table>
+          <thead>
+            <tr>
+              <th>Code Lot</th>
+              <th>Résidence</th>
+              <th>Typologie & Étage</th>
+              <th>Surface</th>
+              <th>Prix Estimatif</th>
+              <th>Disponibilité Public</th>
+            </tr>
+          </thead>
+          <tbody id="stockTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const CONFIG = {
+      SUPABASE_URL: "COLLEZ_VOTRE_SUPABASE_URL_ICI",
+      SUPABASE_ANON_KEY: "COLLEZ_VOTRE_SUPABASE_ANON_KEY_ICI"
+    };
+
+    let supabaseClient = null;
+    let isDemo = false;
+
+    // Données de démonstration pour présentation au gérant
+    let demoLeads = [
+      { id: "1", created_at: new Date().toISOString(), nom_complet: "Karim Benali", telephone_brut: "0770 45 12 89", telephone_whatsapp: "213770451289", residence: "Résidence La Renaissance", code_lot: "REN-B2-F3", typologie: "Appartement F3", prix_total_da: 13800000, apport_pct: 40, statut_crm: "🔥 Visite RDV Confirmé (IA WhatsApp)", pdf_url: "#" },
+      { id: "2", created_at: new Date().toISOString(), nom_complet: "Nadia Khelifi", telephone_brut: "0550 88 31 04", telephone_whatsapp: "213550883104", residence: "Résidence Jardin et Lumière", code_lot: "JDL-A3-F3", typologie: "Appartement F3", prix_total_da: 14900000, apport_pct: 30, statut_crm: "🟠 Dossier VIP PDF Ouvert", pdf_url: "#" },
+      { id: "3", created_at: new Date().toISOString(), nom_complet: "SARL MedTech Béjaïa", telephone_brut: "0661 22 90 15", telephone_whatsapp: "213661229015", residence: "Résidence La Renaissance", code_lot: "REN-RDC-L04", typologie: "Local Commercial", prix_total_da: 14200000, apport_pct: 50, statut_crm: "🔴 Nouveau - Dossier VIP envoyé", pdf_url: "#" }
+    ];
+
+    let demoLots = [
+      { code_lot: "REN-B2-F3", residence: "Résidence La Renaissance", typologie: "Appartement F3", etage: "2ème Étage", surface_m2: 92, prix_total_da: 13800000, statut: "disponible" },
+      { code_lot: "REN-A4-F4", residence: "Résidence La Renaissance", typologie: "Appartement F4", etage: "4ème Étage", surface_m2: 118, prix_total_da: 17500000, statut: "disponible" },
+      { code_lot: "REN-RDC-L04", residence: "Résidence La Renaissance", typologie: "Local Commercial", etage: "RDC", surface_m2: 55, prix_total_da: 14200000, statut: "option" },
+      { code_lot: "JDL-A3-F3", residence: "Résidence Jardin et Lumière", typologie: "Appartement F3", etage: "3ème Étage", surface_m2: 88, prix_total_da: 14900000, statut: "disponible" }
+    ];
+
+    if (CONFIG.SUPABASE_URL.startsWith("http") && window.supabase) {
+      supabaseClient = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+    }
+
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!supabaseClient) {
+        document.getElementById("loginErr").textContent = "Clés Supabase non configurées. Utilisez le bouton Mode Démonstration ci-dessous.";
+        return;
+      }
+      const email = document.getElementById("loginEmail").value;
+      const password = document.getElementById("loginPass").value;
+      const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      if (error) {
+        document.getElementById("loginErr").textContent = "Identifiants incorrects : " + error.message;
+      } else {
+        isDemo = false;
+        ouvrirCockpit();
+      }
+    });
+
+    document.getElementById("demoModeBtn").addEventListener("click", () => {
+      isDemo = true;
+      ouvrirCockpit();
+    });
+
+    async function ouvrirCockpit() {
+      document.getElementById("loginScreen").style.display = "none";
+      document.getElementById("dashboard").style.display = "block";
+      document.getElementById("modeBadge").textContent = isDemo ? "Mode Démonstration Direction" : "● Connecté Supabase Live";
+      await chargerDonnees();
+    }
+
+    async function chargerDonnees() {
+      let leads = demoLeads;
+      let lots = demoLots;
+
+      if (!isDemo && supabaseClient) {
+        const resLeads = await supabaseClient.from("leads_concierge").select("*").order("created_at", { ascending: false });
+        const resLots = await supabaseClient.from("lots_immobiliers").select("*").order("code_lot");
+        if (resLeads.data) leads = resLeads.data;
+        if (resLots.data) lots = resLots.data;
+      }
+
+      // Calcul KPIs
+      document.getElementById("kpiLeads").textContent = leads.length;
+      const totalVol = leads.reduce((acc, l) => acc + Number(l.prix_total_da || 0), 0);
+      document.getElementById("kpiVolume").textContent = (totalVol / 1000000).toFixed(1) + " M DA";
+      const chauds = leads.filter(l => (l.statut_crm || "").includes("Visite") || (l.statut_crm || "").includes("Chaud") || (l.statut_crm || "").includes("Réservé")).length;
+      document.getElementById("kpiChauds").textContent = chauds;
+      document.getElementById("kpiDispo").textContent = lots.filter(l => l.statut === "disponible").length + " / " + lots.length;
+
+      // Rendu Leads
+      document.getElementById("leadsTableBody").innerHTML = leads.map(l => {
+        const dateStr = new Date(l.created_at).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+        const msgWa = `Bonjour ${l.nom_complet}, service commercial SARL AXXAM PROMO concernant votre simulation pour le lot ${l.code_lot} (${l.residence}).`;
+        const waUrl = `https://wa.me/${l.telephone_whatsapp}?text=${encodeURIComponent(msgWa)}`;
+        return `
+          <tr>
+            <td>${dateStr}</td>
+            <td><strong>${l.nom_complet}</strong><br><span style="color:#aaa;">${l.telephone_brut}</span></td>
+            <td><strong>${l.code_lot}</strong> (${l.typologie})<br><span style="color:#aaa;">${l.residence}</span></td>
+            <td>${Number(l.prix_total_da).toLocaleString("fr-FR")} DA<br><span style="color:var(--or);">Apport : ${l.apport_pct}%</span></td>
+            <td>
+              <select class="inline-select" onchange="updateLeadStatus('${l.id}', this.value)">
+                <option ${l.statut_crm.includes("Nouveau") ? "selected" : ""}>🔴 Nouveau - Dossier VIP envoyé</option>
+                <option ${l.statut_crm.includes("Ouvert") ? "selected" : ""}>🟠 Dossier VIP PDF Ouvert</option>
+                <option ${l.statut_crm.includes("Visite") ? "selected" : ""}>🔥 Visite RDV Confirmé (IA WhatsApp)</option>
+                <option ${l.statut_crm.includes("Réservé") ? "selected" : ""}>🟢 Réservation Signée</option>
+                <option ${l.statut_crm.includes("Perdu") ? "selected" : ""}>⚪ Sans suite</option>
+              </select>
+            </td>
+            <td>
+              <a href="${waUrl}" target="_blank" class="action-link wa-btn">WhatsApp</a>
+              ${l.pdf_url && l.pdf_url !== "#" ? `<a href="${l.pdf_url}" target="_blank" class="action-link pdf-btn">PDF</a>` : ""}
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      // Rendu Stock
+      document.getElementById("stockTableBody").innerHTML = lots.map(lot => `
+        <tr>
+          <td><strong>${lot.code_lot}</strong></td>
+          <td>${lot.residence}</td>
+          <td>${lot.typologie} — ${lot.etage}</td>
+          <td>${lot.surface_m2} m²</td>
+          <td><strong>${Number(lot.prix_total_da).toLocaleString("fr-FR")} DA</strong></td>
+          <td>
+            <select class="inline-select" onchange="updateLotStatus('${lot.code_lot}', this.value)">
+              <option value="disponible" ${lot.statut === "disponible" ? "selected" : ""}>🟢 Disponible</option>
+              <option value="option" ${lot.statut === "option" ? "selected" : ""}>🟠 Sous Option</option>
+              <option value="vendu" ${lot.statut === "vendu" ? "selected" : ""}>🔴 Vendu</option>
+            </select>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    window.updateLeadStatus = async function(id, newStatus) {
+      if (!isDemo && supabaseClient) {
+        await supabaseClient.from("leads_concierge").update({ statut_crm: newStatus }).eq("id", id);
+        await chargerDonnees();
+      }
+    };
+
+    window.updateLotStatus = async function(codeLot, newStatut) {
+      if (!isDemo && supabaseClient) {
+        await supabaseClient.from("lots_immobiliers").update({ statut: newStatut }).eq("code_lot", codeLot);
+        await chargerDonnees();
+      }
+    };
+
+    window.switchTab = function(tab, btn) {
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById("tabLeads").style.display = tab === "leads" ? "block" : "none";
+      document.getElementById("tabStock").style.display = tab === "stock" ? "block" : "none";
+    };
+
+    window.logout = async function() {
+      if (supabaseClient) await supabaseClient.auth.signOut();
+      location.reload();
+    };
+  </script>
+</body>
+</html>
