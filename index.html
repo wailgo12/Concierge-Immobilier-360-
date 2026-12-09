@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Concierge Immobilier 360° — SARL AXXAM PROMO</title>
+  <!-- SDK officiel Supabase via CDN (aucune installation requise) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --rouge: #D32F2F;
+      --rouge-fonce: #9A0007;
+      --noir: #0E0E0E;
+      --gris-fonce: #1A1A1A;
+      --gris-clair: #F4F5F7;
+      --or: #C5A059;
+      --blanc: #FFFFFF;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
+    body { background-color: var(--noir); color: var(--blanc); line-height: 1.5; }
+
+    /* En-tête officiel */
+    header {
+      background: linear-gradient(180deg, #000000 0%, #161616 100%);
+      border-bottom: 3px solid var(--rouge);
+      padding: 18px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .brand-title { font-size: 20px; font-weight: 800; letter-spacing: 1px; display: flex; align-items: center; gap: 10px; }
+    .brand-badge { background: var(--rouge); color: #fff; font-size: 11px; padding: 3px 8px; border-radius: 3px; text-transform: uppercase; }
+    .status-pill { font-size: 12px; padding: 6px 12px; border-radius: 20px; background: #222; border: 1px solid #333; color: #ccc; }
+    .status-pill.live { border-color: #2E7D32; color: #81C784; }
+
+    /* Conteneur principal */
+    .container { max-width: 1180px; margin: 28px auto; padding: 0 16px; display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 24px; }
+    @media (max-width: 900px) { .container { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: var(--blanc);
+      color: #111111;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+    }
+    .panel-header {
+      background: var(--gris-fonce);
+      color: var(--blanc);
+      padding: 16px 22px;
+      border-bottom: 3px solid var(--rouge);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .panel-header h2 { font-size: 16px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .panel-body { padding: 22px; }
+
+    /* Filtres résidences */
+    .tabs { display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
+    .tab-btn {
+      padding: 10px 16px;
+      border: 2px solid #ddd;
+      background: #fff;
+      font-weight: 700;
+      cursor: pointer;
+      border-radius: 5px;
+      transition: all 0.2s;
+    }
+    .tab-btn.active { background: var(--noir); color: #fff; border-color: var(--rouge); }
+
+    /* Grille des lots */
+    .lots-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-bottom: 22px; }
+    .lot-card {
+      border: 2px solid #e0e0e0;
+      border-radius: 6px;
+      padding: 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+    .lot-card:hover { border-color: #999; }
+    .lot-card.selected { border-color: var(--rouge); background: #FFF8F8; }
+    .lot-card.disabled { opacity: 0.55; cursor: not-allowed; background: #f5f5f5; }
+    .lot-code { font-weight: 800; font-size: 14px; color: var(--noir); }
+    .lot-type { font-size: 13px; color: #555; margin: 4px 0; }
+    .lot-price { font-weight: 800; color: var(--rouge); font-size: 15px; margin-top: 6px; }
+    .badge-statut {
+      position: absolute; top: 10px; right: 10px; font-size: 10px; font-weight: 700;
+      padding: 2px 7px; border-radius: 3px; text-transform: uppercase;
+    }
+    .st-dispo { background: #E8F5E9; color: #2E7D32; }
+    .st-option { background: #FFF3E0; color: #EF6C00; }
+
+    /* Zone plan architectural SVG + Simulateur */
+    .blueprint-box {
+      background: #111111;
+      color: #ffffff;
+      border-radius: 6px;
+      padding: 16px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .slider-box { background: var(--gris-clair); padding: 16px; border-radius: 6px; border-left: 4px solid var(--rouge); }
+    .slider-header { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 8px; }
+    input[type="range"] { width: 100%; accent-color: var(--rouge); cursor: pointer; }
+
+    table.tranches { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 13px; }
+    table.tranches th { background: #111; color: #fff; text-align: left; padding: 8px 10px; }
+    table.tranches td { padding: 8px 10px; border-bottom: 1px solid #ddd; }
+
+    /* Formulaire de déblocage */
+    .form-group { margin-bottom: 14px; }
+    .form-group label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 5px; }
+    .form-group input {
+      width: 100%; padding: 12px; border: 1px solid #ccc; border-radius: 5px; font-size: 15px;
+    }
+    .form-group input:focus { outline: none; border-color: var(--rouge); }
+
+    .btn-primary {
+      width: 100%; background: var(--rouge); color: #fff; border: none; padding: 15px;
+      font-size: 15px; font-weight: 800; border-radius: 5px; cursor: pointer; text-transform: uppercase;
+      letter-spacing: 0.5px; transition: background 0.2s;
+    }
+    .btn-primary:hover { background: var(--rouge-fonce); }
+    .btn-primary:disabled { background: #888; cursor: not-allowed; }
+
+    /* Résultat instantané après envoi */
+    #resultCard {
+      display: none;
+      margin-top: 18px;
+      padding: 18px;
+      background: #111111;
+      color: #ffffff;
+      border-radius: 6px;
+      border: 2px solid var(--or);
+    }
+    .btn-wa {
+      display: block; text-align: center; background: #25D366; color: #fff; text-decoration: none;
+      padding: 13px; border-radius: 5px; font-weight: 800; margin-top: 12px;
+    }
+    .btn-pdf {
+      display: block; text-align: center; background: var(--rouge); color: #fff; text-decoration: none;
+      padding: 12px; border-radius: 5px; font-weight: 700; margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand-title">
+      <span class="brand-badge">AXXAM PROMO</span>
+      <span>CONCIERGE IMMOBILIER 360°</span>
+    </div>
+    <div id="connectionStatus" class="status-pill">Mode Démonstration Local</div>
+  </header>
+
+  <div class="container">
+    <!-- COLONNE GAUCHE : CONFIGURATEUR DE LOT & SIMULATEUR -->
+    <div class="panel">
+      <div class="panel-header">
+        <h2>1. Sélection du Lot & Simulation Financière</h2>
+        <span style="font-size:12px;color:#C5A059;font-weight:700;">Stock Temps Réel</span>
+      </div>
+      <div class="panel-body">
+        <div class="tabs" id="residenceTabs">
+          <button class="tab-btn active" data-res="Résidence La Renaissance">Résidence La Renaissance (Sidi Aïch)</button>
+          <button class="tab-btn" data-res="Résidence Jardin et Lumière">Résidence Jardin et Lumière</button>
+        </div>
+
+        <div class="lots-grid" id="lotsContainer"></div>
+
+        <!-- Aperçu Plan Architectural Coté -->
+        <div class="blueprint-box" id="blueprintPreview"></div>
+
+        <!-- Simulateur d'apport et échéancier -->
+        <div class="slider-box">
+          <div class="slider-header">
+            <span>Apport initial à la réservation : <span id="apportPctLabel" style="color:var(--rouge);">30%</span></span>
+            <span id="apportMontantLabel" style="color:#111;">4 140 000 DA</span>
+          </div>
+          <input type="range" id="apportSlider" min="20" max="80" step="5" value="30">
+          <table class="tranches">
+            <thead>
+              <tr><th>Étape d'avancement des travaux</th><th>Part</th><th style="text-align:right;">Montant estimé</th></tr>
+            </thead>
+            <tbody id="tranchesBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- COLONNE DROITE : ACTIVATION DU CONCIERGE & DOSSIER VIP -->
+    <div class="panel">
+      <div class="panel-header">
+        <h2>2. Recevoir mon Dossier VIP (PDF)</h2>
+        <span style="font-size:12px;">Envoi &lt; 15 sec</span>
+      </div>
+      <div class="panel-body">
+        <p style="font-size:14px;color:#444;margin-bottom:16px;">
+          Générez immédiatement votre étude financière nominative au format PDF avec le plan du lot sélectionné et démarrez l'échange avec notre assistant WhatsApp.
+        </p>
+
+        <form id="conciergeForm">
+          <div class="form-group">
+            <label for="nom">Nom et Prénom *</label>
+            <input type="text" id="nom" placeholder="Ex : Karim Benali" required>
+          </div>
+          <div class="form-group">
+            <label for="telephone">Numéro WhatsApp *</label>
+            <input type="tel" id="telephone" placeholder="Ex : 0770 12 34 56" required>
+          </div>
+          <div class="form-group">
+            <label for="email">E-mail (pour recevoir une copie PDF)</label>
+            <input type="email" id="email" placeholder="Ex : client@email.com">
+          </div>
+
+          <button type="submit" class="btn-primary" id="submitBtn">
+            Générer mon Dossier VIP & Activer WhatsApp
+          </button>
+        </form>
+
+        <!-- Carte de confirmation instantanée -->
+        <div id="resultCard">
+          <div style="color:#C5A059;font-size:12px;font-weight:800;text-transform:uppercase;">✓ Dossier VIP généré avec succès</div>
+          <h3 id="resTitle" style="margin:6px 0;font-size:17px;"></h3>
+          <p id="resDesc" style="font-size:13px;color:#cccccc;"></p>
+          <a id="pdfDownloadLink" href="#" target="_blank" class="btn-pdf" style="display:none;">📄 Ouvrir mon Dossier VIP (PDF Drive)</a>
+          <a id="whatsappDirectLink" href="#" target="_blank" class="btn-wa">💬 Continuer sur WhatsApp avec le Concierge</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =====================================================================
+     * CONFIGURATION PRODUCTION — COLLEZ VOS IDENTIFIANTS CI-DESSOUS
+     * =====================================================================
+     */
+    const CONFIG = {
+      SUPABASE_URL: "COLLEZ_VOTRE_SUPABASE_URL_ICI",
+      SUPABASE_ANON_KEY: "COLLEZ_VOTRE_SUPABASE_ANON_KEY_ICI",
+      APPS_SCRIPT_URL: "COLLEZ_VOTRE_URL_EXEC_GOOGLE_APPS_SCRIPT_ICI",
+      WHATSAPP_CONCIERGE: "213770000000" // Numéro WhatsApp commercial AXXAM PROMO
+    };
+
+    // Stock de secours si Supabase n'est pas encore configuré
+    const FALLBACK_LOTS = [
+      { residence: "Résidence La Renaissance", code_lot: "REN-B2-F3", typologie: "Appartement F3", etage: "2ème Étage", surface_m2: 92, prix_total_da: 13800000, statut: "disponible" },
+      { residence: "Résidence La Renaissance", code_lot: "REN-A4-F4", typologie: "Appartement F4", etage: "4ème Étage", surface_m2: 118, prix_total_da: 17500000, statut: "disponible" },
+      { residence: "Résidence La Renaissance", code_lot: "REN-C1-F2", typologie: "Appartement F2", etage: "1er Étage", surface_m2: 64, prix_total_da: 9600000, statut: "disponible" },
+      { residence: "Résidence La Renaissance", code_lot: "REN-RDC-L04", typologie: "Local Commercial", etage: "Rez-de-chaussée", surface_m2: 55, prix_total_da: 14200000, statut: "option" },
+      { residence: "Résidence Jardin et Lumière", code_lot: "JDL-A3-F3", typologie: "Appartement F3", etage: "3ème Étage", surface_m2: 88, prix_total_da: 14900000, statut: "disponible" },
+      { residence: "Résidence Jardin et Lumière", code_lot: "JDL-B5-F4", typologie: "Appartement F4", etage: "5ème Étage", surface_m2: 124, prix_total_da: 19800000, statut: "disponible" }
+    ];
+
+    let allLots = [];
+    let currentResidence = "Résidence La Renaissance";
+    let selectedLot = null;
+    let supabaseClient = null;
+
+    // Initialisation Supabase si les clés sont renseignées
+    const isSupabaseReady = CONFIG.SUPABASE_URL.startsWith("http") && CONFIG.SUPABASE_ANON_KEY.length > 20;
+    if (isSupabaseReady && window.supabase) {
+      supabaseClient = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+      const pill = document.getElementById("connectionStatus");
+      pill.textContent = "● Connecté en direct à Supabase";
+      pill.classList.add("live");
+    }
+
+    async function chargerLots() {
+      if (supabaseClient) {
+        const { data, error } = await supabaseClient.from("lots_immobiliers").select("*").order("code_lot");
+        if (!error && data && data.length > 0) {
+          allLots = data;
+          renderLots();
+          return;
+        }
+      }
+      allLots = FALLBACK_LOTS;
+      renderLots();
+    }
+
+    function renderLots() {
+      const container = document.getElementById("lotsContainer");
+      const filtered = allLots.filter(l => l.residence === currentResidence);
+      if (!selectedLot || selectedLot.residence !== currentResidence) {
+        selectedLot = filtered.find(l => l.statut === "disponible") || filtered[0];
+      }
+
+      container.innerHTML = filtered.map(lot => {
+        const isSel = selectedLot && selectedLot.code_lot === lot.code_lot;
+        const isDispo = lot.statut === "disponible";
+        return `
+          <div class="lot-card ${isSel ? "selected" : ""} ${!isDispo ? "disabled" : ""}" onclick="selectLot('${lot.code_lot}')">
+            <span class="badge-statut ${isDispo ? "st-dispo" : "st-option"}">${isDispo ? "Disponible" : "Sous Option"}</span>
+            <div class="lot-code">${lot.code_lot}</div>
+            <div class="lot-type">${lot.typologie} • ${lot.etage}</div>
+            <div class="lot-type">Surface : <strong>${lot.surface_m2} m²</strong></div>
+            <div class="lot-price">${formatDA(lot.prix_total_da)}</div>
+          </div>
+        `;
+      }).join("");
+
+      updateSimulation();
+    }
+
+    window.selectLot = function(code) {
+      const found = allLots.find(l => l.code_lot === code);
+      if (found && found.statut === "disponible") {
+        selectedLot = found;
+        renderLots();
+      }
+    };
+
+    function updateSimulation() {
+      if (!selectedLot) return;
+      const apportPct = parseInt(document.getElementById("apportSlider").value, 10);
+      const prix = Number(selectedLot.prix_total_da);
+      const apportDa = Math.round((prix * apportPct) / 100);
+      const reste = prix - apportDa;
+
+      document.getElementById("apportPctLabel").textContent = apportPct + "%";
+      document.getElementById("apportMontantLabel").textContent = formatDA(apportDa);
+
+      // Plan architectural SVG coté
+      document.getElementById("blueprintPreview").innerHTML = `
+        <div>
+          <div style="color:#C5A059;font-size:11px;font-weight:700;text-transform:uppercase;">Plan Architectural Coté</div>
+          <div style="font-size:18px;font-weight:800;margin:4px 0;">${selectedLot.code_lot} — ${selectedLot.typologie}</div>
+          <div style="font-size:13px;color:#ccc;">${selectedLot.residence} • ${selectedLot.etage} • <strong>${selectedLot.surface_m2} m²</strong></div>
+        </div>
+        <svg width="110" height="72" viewBox="0 0 110 72" style="border:1px solid #444;background:#1b1b1b;border-radius:4px;">
+          <rect x="8" y="8" width="94" height="56" fill="none" stroke="#D32F2F" stroke-width="2"/>
+          <line x1="52" y1="8" x2="52" y2="64" stroke="#ffffff" stroke-width="1" stroke-dasharray="3,2"/>
+          <line x1="52" y1="36" x2="102" y2="36" stroke="#ffffff" stroke-width="1"/>
+          <text x="16" y="38" fill="#ffffff" font-size="9" font-family="Arial">SÉJOUR</text>
+          <text x="60" y="25" fill="#C5A059" font-size="8" font-family="Arial">CH. 1</text>
+          <text x="60" y="53" fill="#C5A059" font-size="8" font-family="Arial">${selectedLot.surface_m2}m²</text>
+        </svg>
+      `;
+
+      // Répartition des tranches
+      const tranches = calculerTranches(prix, apportPct);
+      document.getElementById("tranchesBody").innerHTML = tranches.map(t => `
+        <tr>
+          <td>${t.label}</td>
+          <td><strong>${t.pct}%</strong></td>
+          <td style="text-align:right;font-weight:700;">${formatDA(t.montant)}</td>
+        </tr>
+      `).join("");
+    }
+
+    function calculerTranches(prix, apportPct) {
+      const restePct = 100 - apportPct;
+      const t2 = Math.round(restePct * 0.45);
+      const t3 = Math.round(restePct * 0.35);
+      const t4 = restePct - t2 - t3;
+      return [
+        { label: "1. Apport initial à la réservation", pct: apportPct, montant: Math.round((prix * apportPct) / 100) },
+        { label: "2. Achèvement gros œuvre / élévation", pct: t2, montant: Math.round((prix * t2) / 100) },
+        { label: "3. Travaux de finition & équipements", pct: t3, montant: Math.round((prix * t3) / 100) },
+        { label: "4. Remise des clés & acte définitif", pct: t4, montant: Math.round((prix * t4) / 100) }
+      ];
+    }
+
+    function formaterTelephoneAlgerie(tel) {
+      let clean = tel.replace(/[^0-9]/g, "");
+      if (clean.startsWith("00213")) clean = clean.substring(2);
+      else if (clean.startsWith("0") && clean.length === 10) clean = "213" + clean.substring(1);
+      else if (clean.length === 9 && ["5", "6", "7"].includes(clean[0])) clean = "213" + clean;
+      return clean;
+    }
+
+    function formatDA(val) {
+      return Number(val).toLocaleString("fr-FR") + " DA";
+    }
+
+    // Événements onglets et curseur
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentResidence = btn.dataset.res;
+        renderLots();
+      });
+    });
+
+    document.getElementById("apportSlider").addEventListener("input", updateSimulation);
+
+    // Soumission du formulaire vers Supabase + Google Apps Script
+    document.getElementById("conciergeForm").addEventListener("submit", async function(e) {
+      e.preventDefault();
+      const btn = document.getElementById("submitBtn");
+      btn.disabled = true;
+      btn.textContent = "Génération de votre Dossier VIP...";
+
+      const nom = document.getElementById("nom").value.trim();
+      const telBrut = document.getElementById("telephone").value.trim();
+      const telWa = formaterTelephoneAlgerie(telBrut);
+      const email = document.getElementById("email").value.trim();
+      const apportPct = parseInt(document.getElementById("apportSlider").value, 10);
+      const prix = Number(selectedLot.prix_total_da);
+      const apportDa = Math.round((prix * apportPct) / 100);
+      const tranches = calculerTranches(prix, apportPct);
+
+      const payload = {
+        nom_complet: nom,
+        telephone_brut: telBrut,
+        telephone_whatsapp: telWa,
+        email: email,
+        residence: selectedLot.residence,
+        code_lot: selectedLot.code_lot,
+        typologie: selectedLot.typologie,
+        etage: selectedLot.etage,
+        surface_m2: selectedLot.surface_m2,
+        prix_total_da: prix,
+        apport_pct: apportPct,
+        apport_da: apportDa,
+        tranches: tranches
+      };
+
+      let pdfUrl = "";
+
+      // 1. Enregistrement dans Supabase
+      if (supabaseClient) {
+        await supabaseClient.from("leads_concierge").insert([{
+          nom_complet: payload.nom_complet,
+          telephone_brut: payload.telephone_brut,
+          telephone_whatsapp: payload.telephone_whatsapp,
+          email: payload.email,
+          residence: payload.residence,
+          code_lot: payload.code_lot,
+          typologie: payload.typologie,
+          surface_m2: payload.surface_m2,
+          prix_total_da: payload.prix_total_da,
+          apport_pct: payload.apport_pct,
+          apport_da: payload.apport_da
+        }]);
+      }
+
+      // 2. Appel au Google Apps Script pour générer le PDF VIP + Alerte Commerciale
+      if (CONFIG.APPS_SCRIPT_URL.startsWith("http")) {
+        try {
+          const resp = await fetch(CONFIG.APPS_SCRIPT_URL, {
+            method: "POST",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(payload)
+          });
+          const json = await resp.json();
+          if (json.pdf_url) pdfUrl = json.pdf_url;
+        } catch (err) {
+          console.warn("Erreur Apps Script :", err);
+        }
+      }
+
+      // 3. Affichage de la carte de confirmation + lien WhatsApp pré-rempli
+      const msgClientWa = `Bonjour SARL AXXAM PROMO, je suis ${nom}. Je viens de simuler le lot ${selectedLot.code_lot} (${selectedLot.typologie} - ${selectedLot.surface_m2} m²) à ${selectedLot.residence} avec un apport de ${apportPct}%. Je souhaite recevoir les disponibilités et organiser une visite.`;
+      document.getElementById("whatsappDirectLink").href = `https://wa.me/${CONFIG.WHATSAPP_CONCIERGE}?text=${encodeURIComponent(msgClientWa)}`;
+
+      const pdfBtn = document.getElementById("pdfDownloadLink");
+      if (pdfUrl) {
+        pdfBtn.href = pdfUrl;
+        pdfBtn.style.display = "block";
+      }
+
+      document.getElementById("resTitle").textContent = `${nom} — Lot ${selectedLot.code_lot}`;
+      document.getElementById("resDesc").textContent = `Votre simulation (${formatDA(prix)} | Apport ${apportPct}%) a été transmise à notre équipe commerciale.`;
+      document.getElementById("resultCard").style.display = "block";
+
+      btn.disabled = false;
+      btn.textContent = "Générer mon Dossier VIP & Activer WhatsApp";
+    });
+
+    chargerLots();
+  </script>
+</body>
+</html>
