@@ -28,6 +28,7 @@
     .brand-badge { background: var(--rouge); color: #fff; font-size: 11px; padding: 3px 8px; border-radius: 3px; text-transform: uppercase; }
     .status-pill { font-size: 12px; padding: 6px 12px; border-radius: 20px; background: #222; border: 1px solid #333; color: #ccc; }
     .status-pill.live { border-color: #2E7D32; color: #81C784; }
+    .status-pill.err { border-color: #D32F2F; color: #EF9A9A; }
 
     .container { max-width: 1220px; margin: 24px auto; padding: 0 16px; display: grid; grid-template-columns: 1.22fr 0.78fr; gap: 22px; }
     @media (max-width: 920px) { .container { grid-template-columns: 1fr; } }
@@ -50,7 +51,7 @@
     }
     .lot-card:hover { border-color: #999; }
     .lot-card.selected { border-color: var(--rouge); background: #FFF8F8; }
-    .lot-card.disabled { opacity: 0.52; cursor: not-allowed; background: #f4f4f4; }
+    .lot-card.disabled { opacity: 0.55; cursor: not-allowed; background: #f4f4f4; }
     .lot-code { font-weight: 800; font-size: 15px; color: var(--noir); }
     .lot-type { font-size: 12.5px; color: #555; margin: 3px 0; }
     .lot-price { font-weight: 800; color: var(--rouge); font-size: 15px; margin-top: 6px; }
@@ -62,7 +63,12 @@
     .st-option { background: #FFF3E0; color: #EF6C00; }
     .st-vendu { background: #FFEBEE; color: #C62828; }
 
-    /* Bloc Surfaces Détaillées Pièce par Pièce */
+    .alert-box {
+      padding: 14px; border-radius: 6px; font-size: 13px; margin-bottom: 14px;
+      background: #FFF3E0; border-left: 4px solid #EF6C00; color: #333;
+    }
+
+    /* Bloc Surfaces Détaillées */
     .rooms-box {
       border: 1px solid #ddd; border-radius: 6px; padding: 15px; margin-bottom: 18px; background: #FAFAFA;
     }
@@ -129,7 +135,7 @@
       <span class="brand-badge">SARL AXXAM PROMO</span>
       <span>RÉSIDENCE AZUREA — SIMULATEUR VSP</span>
     </div>
-    <div id="connectionStatus" class="status-pill">Chargement du stock...</div>
+    <div id="connectionStatus" class="status-pill">Initialisation...</div>
   </header>
 
   <div class="container">
@@ -148,10 +154,9 @@
           <div style="font-size:12px;color:#ccc;">Vente sur Plans (Loi n° 11-04)</div>
         </div>
 
+        <div id="diagnosticBanner"></div>
         <div class="lots-grid" id="lotsContainer"></div>
-
-        <!-- Détail pièce par pièce (piloté par admin.html) -->
-        <div class="rooms-box" id="roomsDetailBox"></div>
+        <div class="rooms-box" id="roomsDetailBox" style="display:none;"></div>
 
         <!-- Simulateur Loi 11-04 -->
         <div class="law-box">
@@ -239,14 +244,14 @@
   <script>
     /**
      * =====================================================================
-     * CONFIGURATION PRODUCTION — COLLEZ VOS IDENTIFIANTS CI-DESSOUS
+     * CONFIGURATION PRODUCTION — COLLEZ VOS 3 IDENTIFIANTS CI-DESSOUS
      * =====================================================================
      */
     const CONFIG = {
       SUPABASE_URL: "https://zvmhvkmxjhrtznbkrnju.supabase.co",
       SUPABASE_ANON_KEY: "sb_publishable_EF98Lmzh9n2ShC4KIQJkBw_socEk9zh",
       APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbwHi5U3A2lEV0Okwqg55gOfluqOLFYW39hTX4j7COroQNSVtf3fJRK8H4VG0gN7yY8uRA/exec",
-      WHATSAPP_CONCIERGE: "213770222327" "213770505423" "213770371193" "+213770371186" // Numéro WhatsApp commercial AXXAM PROMO
+      WHATSAPP_CONCIERGE: "213770222327"
     };
 
     const PALIERS_LOI_11_04 = [
@@ -262,30 +267,81 @@
     let selectedLot = null;
     let supabaseClient = null;
 
-    if (CONFIG.SUPABASE_URL.startsWith("http") && CONFIG.SUPABASE_ANON_KEY.length > 20 && window.supabase) {
-      supabaseClient = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+    function setStatus(text, type) {
       const pill = document.getElementById("connectionStatus");
-      pill.textContent = "● Stock AZUREA Connecté";
-      pill.classList.add("live");
+      pill.textContent = text;
+      pill.className = "status-pill " + (type || "");
+    }
+
+    function showDiagnostic(htmlMsg) {
+      document.getElementById("diagnosticBanner").innerHTML = `<div class="alert-box">${htmlMsg}</div>`;
     }
 
     async function initApp() {
-      if (supabaseClient) {
-        // 1. Charger les réglages globaux pilotés par admin.html
-        const { data: cfg } = await supabaseClient.from("app_settings").select("*").eq("id", "azurea_config").single();
-        if (cfg) {
-          appSettings = cfg;
-          document.getElementById("stageSelect").value = String(cfg.default_stage || 1);
-        }
+      const urlClean = (CONFIG.SUPABASE_URL || "").trim();
+      const keyClean = (CONFIG.SUPABASE_ANON_KEY || "").trim();
 
-        // 2. Charger les lots de Résidence AZUREA
-        let query = supabaseClient.from("lots_immobiliers").select("*").eq("residence", "Résidence AZUREA").order("code_lot");
-        if (!appSettings.show_sold_lots) {
-          query = query.neq("statut", "vendu");
-        }
-        const { data: lots } = await query;
-        if (lots) allLots = lots;
+      if (!urlClean.startsWith("https://") || keyClean.length < 20 || keyClean.includes("COLLEZ_")) {
+        setStatus("Clés Supabase manquantes dans index.html", "err");
+        showDiagnostic("<strong>Configuration requise :</strong> Ouvrez <code>index.html</code> sur GitHub et remplacez <code>COLLEZ_VOTRE_SUPABASE_URL_ICI</code> et <code>COLLEZ_VOTRE_SUPABASE_ANON_KEY_ICI</code> par vos clés Supabase.");
+        return;
       }
+
+      if (!window.supabase) {
+        setStatus("Erreur chargement SDK Supabase", "err");
+        return;
+      }
+
+      supabaseClient = window.supabase.createClient(urlClean, keyClean);
+      await loadStockFromSupabase();
+
+      // Synchronisation automatique en direct si vous modifiez un lot dans admin.html
+      supabaseClient
+        .channel("azurea-stock-live")
+        .on("postgres_changes", { event: "*", schema: "public", table: "lots_immobiliers" }, () => loadStockFromSupabase())
+        .on("postgres_changes", { event: "*", schema: "public", table: "app_settings" }, () => loadStockFromSupabase())
+        .subscribe();
+    }
+
+    async function loadStockFromSupabase() {
+      // 1. Lecture des paramètres globaux
+      const { data: cfg } = await supabaseClient.from("app_settings").select("*").eq("id", "azurea_config").maybeSingle();
+      if (cfg) {
+        appSettings = cfg;
+        document.getElementById("stageSelect").value = String(cfg.default_stage || 1);
+      }
+
+      // 2. Lecture de tous les lots enregistrés
+      const { data: lots, error } = await supabaseClient
+        .from("lots_immobiliers")
+        .select("*")
+        .order("code_lot", { ascending: true });
+
+      if (error) {
+        setStatus("Erreur accès base de données", "err");
+        showDiagnostic(`<strong>Erreur Supabase :</strong> ${error.message}. Exécutez le script SQL de lecture publique (GRANT SELECT + POLICY).`);
+        return;
+      }
+
+      if (!lots || lots.length === 0) {
+        setStatus("● Connecté (0 lot en base)", "live");
+        showDiagnostic("La table <code>lots_immobiliers</code> est vide. Ajoutez vos logements depuis <code>admin.html</code> ou exécutez le script SQL AZUREA.");
+        allLots = [];
+        renderLots();
+        return;
+      }
+
+      // Priorité aux lots AZUREA (avec ou sans accent), sinon affichage de tout le stock disponible
+      const azureaLots = lots.filter(l => (l.residence || "").toLowerCase().includes("azurea"));
+      let targetLots = azureaLots.length > 0 ? azureaLots : lots;
+
+      if (!appSettings.show_sold_lots) {
+        targetLots = targetLots.filter(l => l.statut !== "vendu");
+      }
+
+      document.getElementById("diagnosticBanner").innerHTML = "";
+      setStatus(`● Stock AZUREA Connecté (${targetLots.length} lots)`, "live");
+      allLots = targetLots;
       renderLots();
     }
 
@@ -295,11 +351,12 @@
       document.getElementById("dispoCounter").textContent = `${disposCount} logement(s) disponible(s)`;
 
       if (allLots.length === 0) {
-        container.innerHTML = `<p style="color:#666;font-size:14px;">Aucun logement disponible affiché actuellement. Contactez notre bureau commercial.</p>`;
+        container.innerHTML = `<p style="color:#666;font-size:14px;">Aucun logement disponible affiché actuellement.</p>`;
+        document.getElementById("roomsDetailBox").style.display = "none";
         return;
       }
 
-      if (!selectedLot || !allLots.some(l => l.code_lot === selectedLot.code_lot && l.statut === "disponible")) {
+      if (!selectedLot || !allLots.some(l => l.code_lot === selectedLot.code_lot)) {
         selectedLot = allLots.find(l => l.statut === "disponible") || allLots[0];
       }
 
@@ -472,7 +529,7 @@
         }]);
       }
 
-      if (CONFIG.APPS_SCRIPT_URL.startsWith("http")) {
+      if ((CONFIG.APPS_SCRIPT_URL || "").startsWith("https://")) {
         try {
           const resp = await fetch(CONFIG.APPS_SCRIPT_URL, {
             method: "POST",
